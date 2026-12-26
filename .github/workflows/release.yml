@@ -1,0 +1,48 @@
+# v1.0.0 같은 태그를 올리면 Windows 설치 파일을 만들어 Releases에 올립니다.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build installer and zip
+        run: npx electron-builder --win nsis zip --x64 --publish never
+
+      - name: Keep build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: PromptDown-windows
+          path: |
+            dist/PromptDown-Setup.exe
+            dist/PromptDown-win.zip
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/PromptDown-Setup.exe dist/PromptDown-win.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/PromptDown-Setup.exe dist/PromptDown-win.zip --title "PromptDown $GITHUB_REF_NAME" --generate-notes
+          fi

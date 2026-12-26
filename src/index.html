@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <!-- 외부로 나가는 연결(connect-src)은 전부 금지. 스크립트·폰트·스타일도 앱 내부 파일만 사용 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>PromptDown</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- 제목 표시줄 (창 이동 영역) -->
+    <header class="titlebar">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" class="logo-bg"/><path d="M10 9h6.5a4.5 4.5 0 0 1 0 9H13v5h-3z" class="logo-fg"/><path d="M20 19.5l2.5 2.8 2.5-2.8" class="logo-arrow"/></svg>
+        <span class="wordmark">PromptDown</span>
+        <span class="tagline">막 쓴 요청 → AI가 알아듣는 프롬프트</span>
+      </div>
+      <div class="title-actions">
+        <button class="icon-btn" id="btnTheme" title="테마 전환 (시스템 / 밝게 / 어둡게)" aria-label="테마 전환">
+          <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>
+        </button>
+        <button class="icon-btn" id="btnOptions" title="설정 (Ctrl+,)" aria-label="설정" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 대상 AI 선택 -->
+    <nav class="toolbar" aria-label="대상 AI 모델">
+      <span class="toolbar-label">대상 AI</span>
+      <div class="models" id="models" role="radiogroup"></div>
+      <div class="toolbar-right">
+        <span class="style-badge" id="styleBadge"></span>
+      </div>
+    </nav>
+
+    <!-- 좌우 2단 -->
+    <main class="panes" id="panes">
+      <section class="pane pane-input" aria-label="입력">
+        <div class="pane-head">
+          <div class="pane-title"><span>입력</span><span class="hint">맞춤법·순서 신경 쓰지 말고 막 써도 됩니다</span></div>
+          <div class="pane-tools">
+            <button class="tool-btn" id="btnSample" title="예시 넣기">예시</button>
+            <button class="tool-btn" id="btnOpen" title="텍스트 파일 열기 (Ctrl+O)">열기</button>
+            <button class="tool-btn" id="btnClear" title="모두 지우기">지우기</button>
+          </div>
+        </div>
+        <div class="editor-wrap">
+          <textarea id="input" spellcheck="false" autocomplete="off" placeholder="예) 음 그니까 다음주에 발표가 있는데 ppt 대본좀 써줘 ㅋㅋ 근데 너무 딱딱하지 않게 5분 정도로? 대상은 임원들이고…
+
+· 코드나 오류 메시지는 ``` 로 감싸서 붙여 넣으면 원문 그대로 보존됩니다
+· 텍스트 파일(.txt, .md)을 여기에 끌어다 놓아도 됩니다"></textarea>
+          <div class="drop-overlay" id="dropOverlay"><div>여기에 놓으면 불러옵니다<small>.txt · .md · 최대 2MB</small></div></div>
+        </div>
+        <div class="pane-foot">
+          <span id="inputMeta">0자</span>
+          <span class="spacer"></span>
+          <span class="kbd-hint"><kbd>Alt</kbd>+<kbd>1~8</kbd> 모델 전환</span>
+        </div>
+      </section>
+
+      <div class="gutter" id="gutter" role="separator" aria-orientation="vertical" title="끌어서 너비 조절">
+        <div class="gutter-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></div>
+      </div>
+
+      <section class="pane pane-output" aria-label="결과">
+        <div class="pane-head">
+          <div class="tabs" role="tablist">
+            <button class="tab is-active" data-tab="raw" role="tab">Markdown</button>
+            <button class="tab" data-tab="preview" role="tab">미리보기</button>
+            <button class="tab" data-tab="analysis" role="tab">분석</button>
+          </div>
+          <div class="pane-tools">
+            <span class="llm-badge" id="llmBadge" hidden></span>
+            <button class="tool-btn" id="btnCopy" title="결과 복사 (Ctrl+Shift+C)">
+              <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>복사
+            </button>
+            <button class="tool-btn" id="btnSave" title=".md 파일로 저장 (Ctrl+S)">
+              <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>.md 저장
+            </button>
+          </div>
+        </div>
+        <div class="views">
+          <div class="view view-raw" id="viewRaw"><pre class="code" id="raw"></pre></div>
+          <div class="view view-preview md" id="viewPreview" hidden></div>
+          <div class="view view-analysis" id="viewAnalysis" hidden></div>
+          <div class="empty" id="empty">
+            <div class="empty-art" aria-hidden="true">
+              <span class="empty-chip">음.. 그니까 ㅋㅋ</span>
+              <svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+              <span class="empty-chip empty-chip-out"># 작업</span>
+            </div>
+            <p class="empty-title">왼쪽에 하고 싶은 말을 편하게 적어 보세요</p>
+            <p class="empty-sub" id="emptySub">선택한 AI에 맞춘 프롬프트가 입력하는 즉시 이곳에 만들어집니다.</p>
+          </div>
+        </div>
+        <div class="pane-foot">
+          <span id="outputMeta"></span>
+          <span class="spacer"></span>
+          <button class="llm-btn en-btn" id="btnEn" aria-pressed="false" title="결과를 영어 프롬프트로 자동 번역 (이 PC의 로컬 AI 사용)">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>
+            <span>영어로 번역</span><i class="sw" aria-hidden="true"></i>
+          </button>
+          <button class="llm-btn" id="btnLLM" title="이 PC의 로컬 AI(Ollama)로 어색한 문장만 한 번 더 다듬기 (Ctrl+Enter)">
+            <svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+            <span id="btnLLMText">로컬 AI로 문장 다듬기</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- 상태 표시줄 -->
+    <footer class="statusbar">
+      <span class="status-privacy" title="입력한 내용은 이 PC 밖으로 전송되지 않습니다. 앱이 외부 네트워크 요청을 모두 차단합니다.">
+        <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        오프라인 처리 · 외부 전송 없음
+      </span>
+      <span class="status-sep"></span>
+      <span id="statusEngine">규칙 엔진 · 실시간</span>
+      <span class="spacer"></span>
+      <button class="status-llm" id="statusLLM" title="로컬 AI 설정 열기"><span class="dot"></span><span id="statusLLMText">로컬 AI 확인 중…</span></button>
+    </footer>
+  </div>
+
+  <!-- 설정 -->
+  <div class="popover" id="options" role="dialog" aria-label="설정" hidden>
+    <div class="pop-section">
+      <div class="pop-title">다듬기 규칙</div>
+      <label class="row"><span>섹션 제목 언어</span>
+        <span class="seg" id="optHeading">
+          <button data-v="auto">자동</button><button data-v="ko">한국어</button><button data-v="en">English</button>
+        </span>
+      </label>
+      <label class="row check"><input type="checkbox" id="optRole"><span>역할(Role) 자동 추가<small>작업 유형에 맞는 전문가 역할을 맨 위에 붙입니다</small></span></label>
+      <label class="row check"><input type="checkbox" id="optDefaults"><span>유형별 기본 출력 형식<small>형식을 따로 말하지 않았을 때만 추가합니다</small></span></label>
+      <label class="row check"><input type="checkbox" id="optAsk"><span>부족한 정보는 AI가 먼저 묻게 하기</span></label>
+      <label class="row check"><input type="checkbox" id="optStep"><span>단계적 사고 유도<small>지원하는 모델·복잡한 작업에만 자동 적용</small></span></label>
+      <label class="row check"><input type="checkbox" id="optQuote"><span>핵심 표현을 "따옴표"로 강조<small>굵은 글씨 대신 작품명·비교 대상·조건을 "…"로 감싸 AI가 정확히 읽게 합니다</small></span></label>
+      <label class="row check"><input type="checkbox" id="optFillers"><span>군더더기 말 지우기<small>음, 그니까, ㅋㅋ, 좀 …</small></span></label>
+    </div>
+    <div class="pop-section">
+      <div class="pop-title">로컬 AI (선택 · Ollama)</div>
+      <p class="pop-desc" id="llmDesc">이 PC에 Ollama가 설치돼 있으면, 규칙 엔진 결과에서 어색한 문장만 로컬 AI가 자연스럽게 고칩니다. 모델을 "자동"으로 두면 받은 모델 중 이 PC에서 쾌적하게 도는 가장 큰 것을 씁니다. 제목·구조·코드·숫자는 프로그램이 고정하고, 뜻이 바뀐 제안은 자동으로 걸러 냅니다. 연결은 이 PC 안(127.0.0.1)으로만 이뤄집니다.</p>
+      <div class="row"><span>상태</span><span class="llm-state" id="llmState">확인 중…</span></div>
+      <label class="row"><span>모델</span><select id="llmModel"></select></label>
+      <label class="row check"><input type="checkbox" id="optLLMAuto"><span>입력이 멈추면 자동으로 다듬기<small>버튼을 누르지 않아도 로컬 AI가 문장을 다듬습니다 (Ollama가 연결됐을 때만)</small></span></label>
+      <label class="row check"><input type="checkbox" id="optTranslate"><span>결과를 영어로 자동 번역<small>한국어로 쓴 글을 영어 프롬프트로 바꿉니다. 로컬 AI(Ollama)가 연결됐을 때만 쓸 수 있고, 제목·코드·붙여 넣은 자료·숫자는 프로그램이 지킵니다. 모델이 클수록 번역이 자연스럽습니다.</small></span></label>
+      <label class="row"><span>번역한 프롬프트의 답변 언어</span>
+        <span class="seg" id="optAnswerLang">
+          <button data-v="ko">한국어</button><button data-v="en">English</button>
+        </span>
+      </label>
+      <label class="row"><span>포트</span><input type="number" id="llmPort" min="1" max="65535"></label>
+      <div class="row end"><button class="tool-btn" id="btnLLMCheck">다시 확인</button></div>
+
+      <!-- Ollama가 없거나 꺼져 있을 때: 앱에서 바로 설치·실행 -->
+      <div class="setup-box" id="setupBox" hidden>
+        <p class="setup-msg" id="setupMsg"></p>
+        <div class="progress" id="setupProgress" hidden><div class="bar"><i id="setupBar"></i></div></div>
+        <div class="setup-actions">
+          <button class="pd-btn primary" id="btnSetupInstall">Ollama 설치하기</button>
+          <button class="pd-btn primary" id="btnSetupStart" hidden>Ollama 켜기</button>
+          <button class="pd-btn" id="btnSetupCancel" hidden>취소</button>
+          <button class="pd-btn" id="btnSetupPage">설치 페이지 열기</button>
+        </div>
+        <p class="pop-help" id="setupNote">[Ollama 설치하기]를 누르면 확인 창이 뜨고, 동의하면 공식 배포처(github.com/ollama)에서 설치 파일(약 2GB)을 받아 검증한 뒤 실행합니다. PromptDown이 인터넷에 접속하는 것은 이때뿐이며, 입력한 글은 전송하지 않습니다.</p>
+      </div>
+
+      <!-- Ollama가 켜져 있을 때: 속도 진단 -->
+      <div class="models-box speed-box" id="speedBox" hidden>
+        <div class="pop-sub"><span>속도</span><button class="pd-btn small" id="btnBench" title="정해진 짧은 문장으로 지금 모델의 속도(초당 토큰 수)를 잽니다. 입력한 글은 쓰지 않습니다.">속도 재기</button></div>
+        <p class="speed-line" id="hwLine"></p>
+        <p class="speed-line" id="computeLine" hidden></p>
+        <p class="speed-line strong" id="speedLine"></p>
+        <div class="speed-advice" id="speedAdvice" hidden></div>
+        <label class="row check" id="igpuRow" hidden><input type="checkbox" id="optIgpu"><span>내장 그래픽 가속 (실험)<small>Ollama가 기본으로 쓰지 않는 내장 그래픽(Intel Iris/UHD, 라이젠 내장)을 쓰게 합니다. Ollama를 다시 시작하며, PC에 따라 빨라지지 않거나 불안정할 수 있어 켠 뒤 [속도 재기]로 비교해 보세요.</small></span></label>
+        <p class="pop-help" id="igpuHint" hidden>내장 그래픽을 쓰게 하려면 Ollama를 <code>OLLAMA_IGPU_ENABLE=1</code> 환경 변수와 함께 실행해야 합니다(이 운영체제에서는 앱이 대신 바꾸지 못합니다).</p>
+        <p class="pop-help">NVIDIA·AMD 전용 GPU와 애플 실리콘은 Ollama가 자동으로 사용합니다. "자동" 모델은 이 PC의 메모리·그래픽 장치와 실제로 잰 속도를 보고 고릅니다. 모델은 마지막 사용 후 15분 동안 메모리에 남고, 앱을 닫으면 바로 내립니다.</p>
+      </div>
+
+      <!-- Ollama가 켜져 있을 때: 모델 받기·삭제 -->
+      <div class="models-box" id="modelsBox" hidden>
+        <div class="pop-sub"><span>모델 받기</span><small id="pcSpec"></small></div>
+        <label class="row budget"><span>모델 크기 한도<small>추천은 이 한도와 PC 메모리·그래픽 장치에 맞는 가장 큰 모델로 고릅니다</small></span>
+          <select id="sizeBudget"><option value="5">5GB까지</option><option value="10">10GB까지</option><option value="20">20GB까지</option><option value="0">제한 없음</option></select>
+        </label>
+        <ul class="model-list" id="modelList"></ul>
+        <div class="pull-custom">
+          <input type="text" id="pullName" placeholder="다른 모델 이름 직접 입력 (예: gemma3:4b)" spellcheck="false" autocomplete="off">
+          <button class="pd-btn" id="btnPullCustom">받기</button>
+        </div>
+        <div class="pull-status" id="pullStatus" hidden>
+          <div class="pull-line"><span id="pullText"></span><button class="pd-btn small" id="btnPullCancel">취소</button></div>
+          <div class="progress"><div class="bar"><i id="pullBar"></i></div></div>
+        </div>
+        <p class="pop-help">모델 파일은 이 PC의 Ollama가 내려받습니다(PromptDown은 127.0.0.1의 Ollama에 요청만 합니다). 클수록 문장 다듬기와 영어 번역이 자연스럽지만 느립니다. 추천은 PC 메모리·그래픽 장치와 위의 크기 한도 기준이며, 전용 GPU가 없는 PC에는 7B급까지만 추천합니다.</p>
+      </div>
+    </div>
+    <div class="pop-foot">모든 다듬기는 이 앱 안에서만 처리됩니다 · v1.0.0</div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="renderer.js"></script>
+</body>
+</html>

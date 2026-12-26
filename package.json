@@ -1,0 +1,69 @@
+{
+  "name": "promptdown",
+  "productName": "PromptDown",
+  "version": "1.0.0",
+  "description": "막 쓴 요청을 AI 모델별 맞춤 프롬프트(Markdown)로 다듬어 주는 오프라인 데스크톱 앱",
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/engine.test.js test/domains.test.js test/setup.test.js test/long.test.js test/translate.test.js test/speed.test.js test/big.test.js",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
+  },
+  "author": "PromptDown",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rottenbutcher/PromptPrompting.git"
+  },
+  "homepage": "https://github.com/rottenbutcher/PromptPrompting",
+  "build": {
+    "appId": "app.promptdown.desktop",
+    "productName": "PromptDown",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.cjs",
+      "lib/**/*",
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "PromptDown-win.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "build/icon.png",
+      "category": "Utility"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "PromptDown-Setup.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
